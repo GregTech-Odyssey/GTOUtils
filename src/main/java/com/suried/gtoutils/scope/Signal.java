@@ -1,4 +1,6 @@
-package com.suried.gtoutils.schedule;
+package com.suried.gtoutils.scope;
+
+import com.suried.gtoutils.schedule.*;
 
 import org.jetbrains.annotations.Nullable;
 
@@ -178,7 +180,7 @@ public sealed class Signal permits Poll.PollSignal, KeyedSignal.Slot, Cell.Chang
     }
 
     @Nullable
-    static Frame mute() {
+    public static Frame mute() {
         if (FRAMES.get() == 0) return null;
         Tracker tracker = TRACKERS.get();
         if (tracker == null || tracker.depth == 0) return null;
@@ -188,7 +190,7 @@ public sealed class Signal permits Poll.PollSignal, KeyedSignal.Slot, Cell.Chang
         return frame;
     }
 
-    static void unmute(@Nullable Frame frame) {
+    public static void unmute(@Nullable Frame frame) {
         if (frame != null) exit(frame);
     }
 
@@ -225,7 +227,7 @@ public sealed class Signal permits Poll.PollSignal, KeyedSignal.Slot, Cell.Chang
         }
     }
 
-    static final class Frame {
+    public static final class Frame {
 
         private final Tracker tracker;
         TickScheduler lane;

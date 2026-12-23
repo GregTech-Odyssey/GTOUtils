@@ -17,31 +17,31 @@ import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
-public final class AsyncLane {
+public final class AsyncScheduler {
 
     private static final Logger LOGGER = LogUtils.getLogger();
-    private static volatile AsyncLane[] lanes = new AsyncLane[0];
+    private static volatile AsyncScheduler[] lanes = new AsyncScheduler[0];
 
-    public static final AsyncLane DEFAULT = create("gtoutils:default", Executors.newFixedThreadPool(defaultThreads(), threadFactory("GTOUtils-async")));
+    public static final AsyncScheduler DEFAULT = create("gtoutils:default", Executors.newFixedThreadPool(defaultThreads(), threadFactory("GTOUtils-async")));
 
     private final String id;
     private final Executor executor;
     private final LevelStore<Runner> runners;
 
-    private AsyncLane(String id, Executor executor) {
+    private AsyncScheduler(String id, Executor executor) {
         this.id = id;
         this.executor = executor;
         this.runners = LevelStore.createWithLevel(level -> new Runner(this), Runner::close);
     }
 
-    public static synchronized AsyncLane create(String id, Executor executor) {
+    public static synchronized AsyncScheduler create(String id, Executor executor) {
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(executor, "executor");
-        for (AsyncLane lane : lanes) {
+        for (AsyncScheduler lane : lanes) {
             if (lane.id.equals(id)) throw new IllegalArgumentException("duplicate async lane " + id);
         }
-        AsyncLane lane = new AsyncLane(id, executor);
-        AsyncLane[] grown = Arrays.copyOf(lanes, lanes.length + 1);
+        AsyncScheduler lane = new AsyncScheduler(id, executor);
+        AsyncScheduler[] grown = Arrays.copyOf(lanes, lanes.length + 1);
         grown[lanes.length] = lane;
         lanes = grown;
         return lane;
@@ -71,7 +71,7 @@ public final class AsyncLane {
     }
 
     static void kickAll(Level level) {
-        for (AsyncLane lane : lanes) {
+        for (AsyncScheduler lane : lanes) {
             Runner runner = lane.runners.getIfPresent(level);
             if (runner != null) runner.kick();
         }
@@ -95,12 +95,12 @@ public final class AsyncLane {
 
     private static final class Runner implements Runnable {
 
-        final AsyncLane lane;
+        final AsyncScheduler lane;
         final TickScheduler scheduler;
         final AtomicBoolean running = new AtomicBoolean();
         long skipped;
 
-        Runner(AsyncLane lane) {
+        Runner(AsyncScheduler lane) {
             this.lane = lane;
             this.scheduler = new TickScheduler(false, (error, owner) -> LOGGER.error("GTOUtils: async task on lane {} failed, owner {}", lane.id, owner, error));
         }

@@ -1,4 +1,6 @@
-package com.suried.gtoutils.schedule;
+package com.suried.gtoutils.scope;
+
+import com.suried.gtoutils.schedule.*;
 
 import org.jetbrains.annotations.Nullable;
 
@@ -54,7 +56,7 @@ public final class ScopeSlot {
     }
 
     private Scope begin(Object label, TickScheduler lane) {
-        if (lane.foreign() || !lane.sticky() && !lane.isClosed()) refuse(label, lane);
+        if (lane.foreign() || !SchedulerRuntime.sticky(lane) && !lane.isClosed()) refuse(label, lane);
         Scope.checkFrame(label);
         Scope previous = (Scope) SCOPE.get(this);
         if (previous != null) {

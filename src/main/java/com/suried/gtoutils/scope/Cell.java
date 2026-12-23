@@ -1,4 +1,6 @@
-package com.suried.gtoutils.schedule;
+package com.suried.gtoutils.scope;
+
+import com.suried.gtoutils.schedule.*;
 
 import org.jetbrains.annotations.Nullable;
 

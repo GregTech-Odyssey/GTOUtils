@@ -1,4 +1,6 @@
-package com.suried.gtoutils.schedule;
+package com.suried.gtoutils.scope;
+
+import com.suried.gtoutils.schedule.*;
 
 import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Reference2ObjectLinkedOpenHashMap;
@@ -166,7 +168,7 @@ public final class ScopeKind<T> {
 
         public Scope open(T owner, TickScheduler lane) {
             kind.enter();
-            lane.claim();
+        SchedulerRuntime.claim(lane);
             close(owner);
             var root = Scope.innerRoot(new Label(kind.name, owner), lane);
             Scope reentered = kind.roots.put(owner, root);

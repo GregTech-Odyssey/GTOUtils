@@ -1,4 +1,6 @@
-package com.suried.gtoutils.schedule;
+package com.suried.gtoutils.scope;
+
+import com.suried.gtoutils.schedule.*;
 
 /**
  * 作用域里一项带类型的服务的键。功能：

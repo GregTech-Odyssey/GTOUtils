@@ -1,4 +1,6 @@
-package com.suried.gtoutils.schedule;
+package com.suried.gtoutils.scope;
+
+import com.suried.gtoutils.schedule.*;
 
 /**
  * 没有事件来源的读取用的周期信号。功能：
@@ -16,21 +18,21 @@ public final class Poll {
         Signal.Frame frame = Signal.currentFrame();
         if (frame == null) return;
         int p = Math.max(1, period);
-        frame.add(frame.lane.poll(p, Math.floorMod(frame.salt, p)));
+        frame.add(SchedulerRuntime.poll(frame.lane, p, Math.floorMod(frame.salt, p)));
     }
 
-    static PollSignal signal(TickScheduler lane, int period, int phase) {
-        return lane.poll(period, phase);
+    public static PollSignal signal(TickScheduler lane, int period, int phase) {
+        return SchedulerRuntime.poll(lane, period, phase);
     }
 
-    static final class PollSignal extends Signal {
+    public static final class PollSignal extends Signal {
 
         private final TickScheduler lane;
         private final int period;
         private final int phase;
         private Task task;
 
-        PollSignal(TickScheduler lane, int period, int phase) {
+        public PollSignal(TickScheduler lane, int period, int phase) {
             this.lane = lane;
             this.period = period;
             this.phase = phase;

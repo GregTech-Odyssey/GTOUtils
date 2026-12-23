@@ -16,16 +16,16 @@ import java.util.Collection;
 import java.util.function.Predicate;
 
 /**
- * 把维度的方块状态按区段交给 {@link SectionScan}。功能：
+ * 把维度的方块状态按区段交给 {@link SectionScanner}。功能：
  * <ul>
  * <li>读到的值与逐格调用 {@code Level.getBlockState} 相同，未加载的区块也和它一样按需取：高度范围外与空区块整段是虚空空气，全空气区段整段是空气，
  * 其余区段用调色板判断能否跳过，调试世界退回逐格读取</li>
- * <li>{@link #betweenClosed}/{@link #inRange}/{@link #withinManhattan}：对某维度直接做 {@link SectionScan} 的三种扫描，betweenClosed 的角点顺序随意，
+ * <li>{@link #betweenClosed}/{@link #inRange}/{@link #withinManhattan}：对某维度直接做 {@link SectionScanner} 的三种扫描，betweenClosed 的角点顺序随意，
  * 同 {@code BlockPos.betweenClosed(a, b)}</li>
  * <li>带 {@link Unloaded} 参数的版本可以选未加载区块的处理：{@link Unloaded#LOAD} 同上按需加载，{@link Unloaded#SKIP} 不触发加载，整段当作虚空空气</li>
  * </ul>
  */
-public final class LevelSections implements SectionScan.Sections<BlockState> {
+public final class LevelSectionScanner implements SectionScanner.Sections<BlockState> {
 
     public enum Unloaded {
         LOAD,
@@ -42,11 +42,11 @@ public final class LevelSections implements SectionScan.Sections<BlockState> {
     private @Nullable LevelChunkSection section;
     private int baseX, baseY, baseZ;
 
-    public LevelSections(Level level) {
+    public LevelSectionScanner(Level level) {
         this(level, Unloaded.LOAD);
     }
 
-    public LevelSections(Level level, Unloaded unloaded) {
+    public LevelSectionScanner(Level level, Unloaded unloaded) {
         this.level = level;
         this.skipUnloaded = unloaded == Unloaded.SKIP;
         this.debug = level.isDebug();
@@ -57,7 +57,7 @@ public final class LevelSections implements SectionScan.Sections<BlockState> {
     }
 
     public static int betweenClosed(Level level, BlockPos a, BlockPos b, Predicate<? super BlockState> palette,
-                                    SectionScan.CellTest<? super BlockState> test, int limit, Collection<? super BlockPos> out) {
+                                    SectionScanner.CellTest<? super BlockState> test, int limit, Collection<? super BlockPos> out) {
         return betweenClosed(level, Unloaded.LOAD, a, b, palette, test, limit, out);
     }
 
@@ -67,8 +67,8 @@ public final class LevelSections implements SectionScan.Sections<BlockState> {
     }
 
     public static int betweenClosed(Level level, Unloaded unloaded, BlockPos a, BlockPos b, Predicate<? super BlockState> palette,
-                                    SectionScan.CellTest<? super BlockState> test, int limit, Collection<? super BlockPos> out) {
-        return SectionScan.betweenClosed(new LevelSections(level, unloaded), Math.min(a.getX(), b.getX()), Math.min(a.getY(), b.getY()), Math.min(a.getZ(), b.getZ()),
+                                    SectionScanner.CellTest<? super BlockState> test, int limit, Collection<? super BlockPos> out) {
+        return SectionScanner.betweenClosed(new LevelSectionScanner(level, unloaded), Math.min(a.getX(), b.getX()), Math.min(a.getY(), b.getY()), Math.min(a.getZ(), b.getZ()),
                 Math.max(a.getX(), b.getX()), Math.max(a.getY(), b.getY()), Math.max(a.getZ(), b.getZ()), palette, test, limit, out);
     }
 
@@ -77,7 +77,7 @@ public final class LevelSections implements SectionScan.Sections<BlockState> {
     }
 
     public static int inRange(Level level, BlockPos center, BlockRange range, Predicate<? super BlockState> palette,
-                              SectionScan.CellTest<? super BlockState> test, int limit, Collection<? super BlockPos> out) {
+                              SectionScanner.CellTest<? super BlockState> test, int limit, Collection<? super BlockPos> out) {
         return inRange(level, Unloaded.LOAD, center, range, palette, test, limit, out);
     }
 
@@ -87,8 +87,8 @@ public final class LevelSections implements SectionScan.Sections<BlockState> {
     }
 
     public static int inRange(Level level, Unloaded unloaded, BlockPos center, BlockRange range, Predicate<? super BlockState> palette,
-                              SectionScan.CellTest<? super BlockState> test, int limit, Collection<? super BlockPos> out) {
-        return SectionScan.inRange(new LevelSections(level, unloaded), center.getX(), center.getY(), center.getZ(), range, palette, test, limit, out);
+                              SectionScanner.CellTest<? super BlockState> test, int limit, Collection<? super BlockPos> out) {
+        return SectionScanner.inRange(new LevelSectionScanner(level, unloaded), center.getX(), center.getY(), center.getZ(), range, palette, test, limit, out);
     }
 
     public static int withinManhattan(Level level, BlockPos center, int rx, int ry, int rz, Predicate<? super BlockState> match, int limit,
@@ -97,7 +97,7 @@ public final class LevelSections implements SectionScan.Sections<BlockState> {
     }
 
     public static int withinManhattan(Level level, BlockPos center, int rx, int ry, int rz, Predicate<? super BlockState> palette,
-                                      SectionScan.CellTest<? super BlockState> test, int limit, Collection<? super BlockPos> out) {
+                                      SectionScanner.CellTest<? super BlockState> test, int limit, Collection<? super BlockPos> out) {
         return withinManhattan(level, Unloaded.LOAD, center, rx, ry, rz, palette, test, limit, out);
     }
 
@@ -107,8 +107,8 @@ public final class LevelSections implements SectionScan.Sections<BlockState> {
     }
 
     public static int withinManhattan(Level level, Unloaded unloaded, BlockPos center, int rx, int ry, int rz, Predicate<? super BlockState> palette,
-                                      SectionScan.CellTest<? super BlockState> test, int limit, Collection<? super BlockPos> out) {
-        return SectionScan.withinManhattan(new LevelSections(level, unloaded), center.getX(), center.getY(), center.getZ(), rx, ry, rz, palette, test, limit, out);
+                                      SectionScanner.CellTest<? super BlockState> test, int limit, Collection<? super BlockPos> out) {
+        return SectionScanner.withinManhattan(new LevelSectionScanner(level, unloaded), center.getX(), center.getY(), center.getZ(), rx, ry, rz, palette, test, limit, out);
     }
 
     @Override

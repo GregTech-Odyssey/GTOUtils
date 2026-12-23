@@ -1,6 +1,6 @@
 package com.suried.gtoutils.schedule.client;
 
-import com.suried.gtoutils.schedule.Schedulers;
+import com.suried.gtoutils.schedule.SchedulerRegistry;
 
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.common.MinecraftForge;
@@ -16,6 +16,6 @@ public final class ClientSchedulerEvents {
     }
 
     private static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
-        Schedulers.resetClient();
+        SchedulerRegistry.resetClient();
     }
 }

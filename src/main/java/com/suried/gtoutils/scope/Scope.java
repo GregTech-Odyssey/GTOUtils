@@ -1,4 +1,6 @@
-package com.suried.gtoutils.schedule;
+package com.suried.gtoutils.scope;
+
+import com.suried.gtoutils.schedule.*;
 
 import com.mojang.logging.LogUtils;
 import org.jetbrains.annotations.Nullable;
@@ -32,7 +34,7 @@ import java.util.function.Supplier;
  * <li>{@link #effect(Supplier, Consumer, Consumer)}：派生一个值并对它施加效果，值按 equals 变化时先撤旧值的效果再施加新值的，值为 null 时没有效果，作用域结束时撤掉当前效果；不建子作用域；施加抛异常记入失败记录、当作没有施加也没见过这个值，任何一个依赖再触发时重试；撤销抛异常（包括作用域已不活动时的撤销）记入失败记录、不外抛，并照常施加新值；派生值是 Boolean 或 Optional 时在值变化时记一次误用（只有 null 表示没有效果，布尔条件用 effectWhile）；effect 默认自己是外部登记的唯一持有者，登记会被第三方清掉时清除方要触发一个效果追踪了的信号</li>
  * <li>所有挂载体的第一个参数都是它所在的作用域；派生函数拿不到作用域，只读</li>
  * <li>派生函数抛异常记日志并保持原状；挂载体抛异常记日志，这次挂到一半的子作用域整个撤回，值再变化时重新挂</li>
- * <li>{@link #pool}/{@link #lease}：建一个随本作用域结束的 {@link SharedPool}；向池借用共享资源，借用方结束时归还</li>
+ * <li>{@link #pool}/{@link #lease}：建一个随本作用域结束的 {@link ScopePool}；向池借用共享资源，借用方结束时归还</li>
  * <li>{@link #provide}/{@link #lookup}/{@link #require}：按 {@link ScopeKey} 向所属实例（最近的 {@link ScopeKind} 实例或无父作用域）提供带类型的服务，提供方结束时撤下；查找沿父作用域向上，在派生里查找会自动依赖经过的实例，别的实例上的增减不会让它重算；require 找不到时报错</li>
  * <li>在已结束的作用域上登记：副作用不发生，撤销立即执行，任务直接是已取消状态；listen、watch、select、when、each、effect、effectWhile、provide 此时记一次误用，作用域是因车道关闭而结束的不记</li>
  * <li>在派生函数求值期间登记（onDispose、listen、watch、select、when、each、effect、effectWhile、provide、lease、child、pool、建无父作用域）记一次误用，照常执行；挂载体与模块挂载不在派生求值期间，不算</li>
@@ -55,9 +57,9 @@ public abstract sealed class Scope permits OwnedScope, Scope.Inner {
     private static final int FAILURE_SITE_LIMIT = 4096;
     private static final int FAILURE_SUMMARY_EVERY = 1000;
     private static final boolean STRICT = Boolean.getBoolean("gtoutils.strictScopes");
-    static volatile boolean strictOverride;
+    public static volatile boolean strictOverride;
     static final String IN_DERIVATION = "scope registration inside a derivation function";
-    static final String ON_ENDED = "registration on an ended scope";
+    public static final String ON_ENDED = "registration on an ended scope";
     static final String TRUTHY_EFFECT = "effect derived a Boolean or Optional; only null means no effect, use effectWhile for conditions";
     private static final String ENDED = "ended";
     private static final String[] RECENT = new String[32];
@@ -87,10 +89,10 @@ public abstract sealed class Scope permits OwnedScope, Scope.Inner {
         this.parent = parent;
         this.anchor = parent == null;
         guard();
-        if (!lane.sticky() && !lane.isClosed()) throw new IllegalStateException("Scope " + this + " needs a lane driven by one thread, async lanes are not supported");
+        if (!SchedulerRuntime.sticky(lane) && !lane.isClosed()) throw new IllegalStateException("Scope " + this + " needs a lane driven by one thread, async lanes are not supported");
         LIVE.incrementAndGet();
         if (parent == null) {
-            if (!lane.adopt(this)) end();
+            if (!SchedulerRuntime.adopt(lane, this)) end();
         } else if (parent.active) parent.attach(this);
         else end();
     }
@@ -382,12 +384,12 @@ public abstract sealed class Scope permits OwnedScope, Scope.Inner {
         new Each<K, V>(this, derive, body).run();
     }
 
-    public final <K, V> SharedPool<K, V> pool(String name, int grace, SharedPool.Factory<K, V> factory) {
+    public final <K, V> ScopePool<K, V> pool(String name, int grace, ScopePool.Factory<K, V> factory) {
         checkFrame(this);
-        return new SharedPool<>(inner(name), grace, factory);
+        return new ScopePool<>(inner(name), grace, factory);
     }
 
-    public final <K, V> SharedPool.Lease<V> lease(SharedPool<K, V> pool, K key) {
+    public final <K, V> ScopePool.Lease<V> lease(ScopePool<K, V> pool, K key) {
         guard();
         checkFrame(this);
         return pool.lease(this, key);
@@ -467,7 +469,7 @@ public abstract sealed class Scope permits OwnedScope, Scope.Inner {
         deactivate();
         teardown();
         if (parent != null) parent.detach(this);
-        else lane.release(this);
+        else SchedulerRuntime.release(lane, this);
     }
 
     private void deactivate() {
@@ -622,7 +624,7 @@ public abstract sealed class Scope permits OwnedScope, Scope.Inner {
 
         Derivation(Scope owner) {
             this.owner = owner;
-            this.salt = owner.lane.nextSalt();
+            this.salt = SchedulerRuntime.nextSalt(owner.lane);
             owner.push(this);
         }
 
@@ -636,13 +638,13 @@ public abstract sealed class Scope permits OwnedScope, Scope.Inner {
             if (!owner.active) return;
             CoalescedTask t = task;
             if (t == null) task = t = new CoalescedTask(owner, this);
-            owner.lane.settle(t);
+            SchedulerRuntime.settle(owner.lane, t);
         }
 
         @Override
         final void stop() {
             CoalescedTask t = task;
-            if (t != null) t.retire();
+            if (t != null) SchedulerRuntime.retire(t);
             for (int i = 0; i < subCount; i++) subs[i].remove();
             subCount = 0;
             subs = NO_SUBS;

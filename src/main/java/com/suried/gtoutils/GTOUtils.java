@@ -2,7 +2,7 @@ package com.suried.gtoutils;
 
 import com.suried.gtoutils.level.LevelStore;
 import com.suried.gtoutils.level.SharedFakePlayer;
-import com.suried.gtoutils.schedule.Schedulers;
+import com.suried.gtoutils.schedule.SchedulerRegistry;
 import com.suried.gtoutils.schedule.client.ClientSchedulerEvents;
 
 import net.minecraft.world.level.Level;
@@ -20,7 +20,7 @@ public final class GTOUtils {
     public GTOUtils() {
         MinecraftForge.EVENT_BUS.addListener(GTOUtils::onLevelUnload);
         MinecraftForge.EVENT_BUS.addListener(GTOUtils::onServerStopped);
-        Schedulers.register();
+        SchedulerRegistry.register();
         if (FMLEnvironment.dist.isClient()) ClientSchedulerEvents.register();
     }
 

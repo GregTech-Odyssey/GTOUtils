@@ -1,5 +1,7 @@
 package com.suried.gtoutils.schedule;
 
+import com.suried.gtoutils.scope.*;
+
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
@@ -15,7 +17,7 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 /**
- * 按轮推进的任务调度器；每个维度的主线程、各异步车道以及全服、客户端车道各有一个，经 {@link Schedulers} 取得。功能：
+ * 按轮推进的任务调度器；每个维度的主线程、各异步车道以及全服、客户端车道各有一个，经 {@link SchedulerRegistry} 取得。功能：
  * <ul>
  * <li>{@link #schedule}：一次性任务，delay 轮后执行；在轮外提交时 delay 为 0 指即将到来的那一轮，在轮内提交时最早下一轮；同一轮按提交顺序执行</li>
  * <li>{@link #scheduleAt}/{@link #currentTick}：按绝对轮次排一次性任务，早于可执行的最早一轮时顺延到那一轮；currentTick 在轮内是当前轮，在轮外是即将到来的那一轮，只在调度线程上有意义</li>
@@ -25,7 +27,7 @@ import java.util.function.Predicate;
  * <li>任何线程都能提交和取消：在调度线程上直接挂入，其它线程经收件箱在下一轮开头并入；任务只在调度线程上执行</li>
  * <li>{@link #runRound}：推进一轮，只访问本轮到期的条目；周期任务按周期分组、组内按相位分桶，条目常驻不动；一次性任务与超长周期走 256 槽时间轮</li>
  * <li>{@link #close}：关闭后已排的任务全部失效，之后提交的直接是已取消状态，挂在本车道上的无父作用域全部结束；任务抛出的异常交给构造时给的处理器；在车道线程以外、又不在一轮里关闭时记一次误用，作用域的清理推迟到车道线程下一次推进时执行，之后再也不推进的车道上，这些作用域不会结束</li>
- * <li>{@link #foreign}：当前线程是否不是驱动本车道的线程；车道还没被任何线程认领时对所有线程都为假；{@link Schedulers} 建维度与全局车道时就认领服务端或客户端主线程</li>
+ * <li>{@link #foreign}：当前线程是否不是驱动本车道的线程；车道还没被任何线程认领时对所有线程都为假；{@link SchedulerRegistry} 建维度与全局车道时就认领服务端或客户端主线程</li>
  * <li>所有者是作用域的任务在作用域结束后最多留在时间轮里 256 轮就被摘掉，周期任务最多留一个周期</li>
  * <li>{@link #forEachScope}：遍历挂在本车道上的无父作用域，只在调度线程上调用</li>
  * </ul>
@@ -174,7 +176,7 @@ public final class TickScheduler {
             clear();
             return;
         }
-        if (roundThread == null && !cleared) Scope.anomaly(CLOSED_OFF_LANE, this);
+        if (roundThread == null && !cleared) ScopeRuntime.anomaly(CLOSED_OFF_LANE, this);
     }
 
     void runRound() {
@@ -239,30 +241,30 @@ public final class TickScheduler {
         roots = NO_ROOTS;
         rootCount = 0;
         for (int i = n - 1; i >= 0; i--) {
-            ending[i].slot = -1;
-            ending[i].end();
+            ScopeRuntime.slot(ending[i], -1);
+            ScopeRuntime.end(ending[i]);
         }
     }
 
     boolean adopt(Scope root) {
         if (closed) return false;
         if (rootCount == roots.length) roots = Arrays.copyOf(roots, Math.max(4, rootCount * 2));
-        root.slot = rootCount;
+        ScopeRuntime.slot(root, rootCount);
         roots[rootCount++] = root;
         return true;
     }
 
     void release(Scope root) {
-        int i = root.slot;
+        int i = ScopeRuntime.slot(root);
         if (i < 0 || i >= rootCount || roots[i] != root) return;
         int last = --rootCount;
         Scope moved = roots[last];
         roots[last] = null;
         if (moved != root) {
             roots[i] = moved;
-            moved.slot = i;
+            ScopeRuntime.slot(moved, i);
         }
-        root.slot = -1;
+        ScopeRuntime.slot(root, -1);
         if (last < roots.length >> 2 && roots.length > 64) roots = Arrays.copyOf(roots, roots.length >> 1);
     }
 
@@ -342,7 +344,7 @@ public final class TickScheduler {
                 task.lagging = true;
                 e.hop = 0;
                 link(e, round + 1);
-                Scope.anomaly(SPILLED, e.owner);
+                ScopeRuntime.anomaly(SPILLED, e.owner);
                 return;
             }
             e.hop = 0;

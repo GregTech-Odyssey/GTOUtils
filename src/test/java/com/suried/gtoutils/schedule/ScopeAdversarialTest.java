@@ -1,5 +1,7 @@
 package com.suried.gtoutils.schedule;
 
+import com.suried.gtoutils.scope.*;
+
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -129,7 +131,7 @@ class ScopeAdversarialTest {
         control.kind().install("module", (s, owner) -> handed.add(s));
         handed.add(control.open("owner", lane));
         handed.add(control.kind().get("owner"));
-        SharedPool<String, Scope> pool = root.pool("pool", 0, (pooled, key) -> pooled.scope());
+        ScopePool<String, Scope> pool = root.pool("pool", 0, (pooled, key) -> pooled.scope());
         handed.add(root.lease(pool, "a").get());
         var slot = new ScopeSlot();
         handed.add(slot.open("slot", lane, handed::add));

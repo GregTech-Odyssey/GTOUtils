@@ -26,7 +26,7 @@ public final class TickBatch<T> {
 
     private TickBatch(Consumer<? super T> flush) {
         this.flush = Objects.requireNonNull(flush, "flush");
-        this.queues = LevelStore.createWithLevel(level -> new Queue<>(this.flush, Schedulers.of(level)));
+        this.queues = LevelStore.createWithLevel(level -> new Queue<>(this.flush, SchedulerRegistry.of(level)));
     }
 
     public static <T> TickBatch<T> create(Consumer<? super T> flush) {

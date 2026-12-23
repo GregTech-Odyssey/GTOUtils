@@ -1,5 +1,7 @@
 package com.suried.gtoutils.schedule;
 
+import com.suried.gtoutils.scope.*;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 

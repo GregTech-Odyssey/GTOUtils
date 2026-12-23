@@ -1,5 +1,7 @@
 package com.suried.gtoutils.schedule;
 
+import com.suried.gtoutils.scope.*;
+
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -882,7 +884,7 @@ class ScopeTest {
         var root = OwnedScope.root("root", lane);
         var owner = root.child("owner");
         @SuppressWarnings("unchecked")
-        SharedPool<String, Object>[] holder = new SharedPool[1];
+        ScopePool<String, Object>[] holder = new ScopePool[1];
         holder[0] = owner.<String, Object>pool("pool", 0, (p, key) -> root.lease(holder[0], key).get());
         owner.dispose();
         assertThrows(IllegalStateException.class, () -> root.lease(holder[0], "k"));

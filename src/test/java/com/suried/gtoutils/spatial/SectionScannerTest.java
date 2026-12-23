@@ -20,7 +20,7 @@ class SectionScanTest {
 
     private static final int[] LIMITS = { 1, 2, 3, 7, 50, Integer.MAX_VALUE };
 
-    private static final class FakeSections implements SectionScan.Sections<Integer> {
+    private static final class FakeSections implements SectionScanner.Sections<Integer> {
 
         final int minSy, maxSy;
         final Integer outside, background;
@@ -136,7 +136,7 @@ class SectionScanTest {
         return targets;
     }
 
-    private static SectionScan.CellTest<Integer> hashedTest(Set<Integer> targets) {
+    private static SectionScanner.CellTest<Integer> hashedTest(Set<Integer> targets) {
         return (v, p) -> {
             assertTrue(targets.contains(v), "test called with a value rejected by palette");
             return ((p.getX() * 31 + p.getY() * 17 + p.getZ() * 7 + v) & 3) != 0;
@@ -144,7 +144,7 @@ class SectionScanTest {
     }
 
     private static List<BlockPos> bruteBetweenClosed(FakeSections s, int x0, int y0, int z0, int x1, int y1, int z1,
-                                                     Predicate<Integer> palette, SectionScan.CellTest<Integer> test, int limit) {
+                                                     Predicate<Integer> palette, SectionScanner.CellTest<Integer> test, int limit) {
         List<BlockPos> out = new ArrayList<>();
         if (x0 > x1 || y0 > y1 || z0 > z1) return out;
         for (BlockPos p : BlockPos.betweenClosed(x0, y0, z0, x1, y1, z1)) {
@@ -158,7 +158,7 @@ class SectionScanTest {
     }
 
     private static List<BlockPos> bruteWithinManhattan(FakeSections s, BlockPos c, int rx, int ry, int rz,
-                                                       Predicate<Integer> palette, SectionScan.CellTest<Integer> test, int limit) {
+                                                       Predicate<Integer> palette, SectionScanner.CellTest<Integer> test, int limit) {
         List<BlockPos> out = new ArrayList<>();
         for (BlockPos p : BlockPos.withinManhattan(c, rx, ry, rz)) {
             int v = s.valueAt(p.getX(), p.getY(), p.getZ());
@@ -177,13 +177,13 @@ class SectionScanTest {
             FakeSections s = randomWorld(random, 6);
             Set<Integer> targets = randomTargets(random, 6);
             Predicate<Integer> palette = targets::contains;
-            SectionScan.CellTest<Integer> test = hashedTest(targets);
+            SectionScanner.CellTest<Integer> test = hashedTest(targets);
             int x0 = random.nextInt(80) - 50, y0 = random.nextInt(90) - 55, z0 = random.nextInt(80) - 50;
             int x1 = x0 + random.nextInt(36), y1 = y0 + random.nextInt(50), z1 = z0 + random.nextInt(36);
             int limit = LIMITS[random.nextInt(LIMITS.length)];
             List<BlockPos> expected = bruteBetweenClosed(s, x0, y0, z0, x1, y1, z1, palette, test, limit);
             List<BlockPos> actual = new ArrayList<>();
-            int n = SectionScan.betweenClosed(s, x0, y0, z0, x1, y1, z1, palette, test, limit, actual);
+            int n = SectionScanner.betweenClosed(s, x0, y0, z0, x1, y1, z1, palette, test, limit, actual);
             assertEquals(expected, actual, "round " + round);
             assertEquals(expected.size(), n);
         }
@@ -196,13 +196,13 @@ class SectionScanTest {
             FakeSections s = randomWorld(random, 6);
             Set<Integer> targets = randomTargets(random, 6);
             Predicate<Integer> palette = targets::contains;
-            SectionScan.CellTest<Integer> test = hashedTest(targets);
+            SectionScanner.CellTest<Integer> test = hashedTest(targets);
             BlockPos c = new BlockPos(random.nextInt(80) - 45, random.nextInt(90) - 45, random.nextInt(80) - 45);
             int rx = random.nextInt(18), ry = random.nextInt(30), rz = random.nextInt(18);
             int limit = LIMITS[random.nextInt(LIMITS.length)];
             List<BlockPos> expected = bruteWithinManhattan(s, c, rx, ry, rz, palette, test, limit);
             List<BlockPos> actual = new ArrayList<>();
-            int n = SectionScan.withinManhattan(s, c.getX(), c.getY(), c.getZ(), rx, ry, rz, palette, test, limit, actual);
+            int n = SectionScanner.withinManhattan(s, c.getX(), c.getY(), c.getZ(), rx, ry, rz, palette, test, limit, actual);
             assertEquals(expected, actual, "round " + round);
             assertEquals(expected.size(), n);
         }
@@ -223,13 +223,13 @@ class SectionScanTest {
         s.setDense(1, 0, 1, withTarget, Set.of());
         s.setDense(2, 0, 2, plain, Set.of(5));
         List<BlockPos> out = new ArrayList<>();
-        SectionScan.betweenClosed(s, 0, 0, 0, 47, 15, 47, v -> v == 5, (v, p) -> true, Integer.MAX_VALUE, out);
+        SectionScanner.betweenClosed(s, 0, 0, 0, 47, 15, 47, v -> v == 5, (v, p) -> true, Integer.MAX_VALUE, out);
         assertEquals(List.of(new BlockPos(16 + 11, 0, 16 + 7)), out);
         assertEquals(Set.of(FakeSections.key(1, 0, 1), FakeSections.key(2, 0, 2)), s.read);
         assertEquals(2 * 4096, s.gets);
         s.resetCounters();
         out.clear();
-        SectionScan.withinManhattan(s, 24, 8, 24, 24, 8, 24, v -> v == 5, (v, p) -> true, Integer.MAX_VALUE, out);
+        SectionScanner.withinManhattan(s, 24, 8, 24, 24, 8, 24, v -> v == 5, (v, p) -> true, Integer.MAX_VALUE, out);
         assertEquals(List.of(new BlockPos(16 + 11, 0, 16 + 7)), out);
         assertEquals(Set.of(FakeSections.key(1, 0, 1), FakeSections.key(2, 0, 2)), s.read);
     }
@@ -244,12 +244,12 @@ class SectionScanTest {
             paletteCalls[0]++;
             return v == 3 || v == 99;
         };
-        SectionScan.CellTest<Integer> test = (v, p) -> {
+        SectionScanner.CellTest<Integer> test = (v, p) -> {
             testCalls[0]++;
             return v == 3 && p.getX() == 5;
         };
         List<BlockPos> out = new ArrayList<>();
-        SectionScan.betweenClosed(s, 0, -16, 0, 31, 15, 15, palette, test, Integer.MAX_VALUE, out);
+        SectionScanner.betweenClosed(s, 0, -16, 0, 31, 15, 15, palette, test, Integer.MAX_VALUE, out);
         assertEquals(0, s.gets);
         assertEquals(4, s.seeks);
         assertEquals(4, paletteCalls[0]);
@@ -265,8 +265,8 @@ class SectionScanTest {
             FakeSections s = randomWorld(random, 5);
             Set<Integer> targets = randomTargets(random, 5);
             List<BlockPos> out = new ArrayList<>();
-            SectionScan.betweenClosed(s, -40, -40, -40, 30, 40, 30, targets::contains, hashedTest(targets), Integer.MAX_VALUE, out);
-            SectionScan.withinManhattan(s, 0, 0, 0, 30, 40, 30, targets::contains, hashedTest(targets), Integer.MAX_VALUE, out);
+            SectionScanner.betweenClosed(s, -40, -40, -40, 30, 40, 30, targets::contains, hashedTest(targets), Integer.MAX_VALUE, out);
+            SectionScanner.withinManhattan(s, 0, 0, 0, 30, 40, 30, targets::contains, hashedTest(targets), Integer.MAX_VALUE, out);
         }
     }
 
@@ -274,17 +274,17 @@ class SectionScanTest {
     void smallLimitsStopWithinTheFirstCellsLikeVanilla() {
         FakeSections s = new FakeSections(-8, 8, 99, 1);
         List<BlockPos> out = new ArrayList<>();
-        SectionScan.withinManhattan(s, 0, 0, 0, 64, 64, 64, v -> v == 1, (v, p) -> true, 10, out);
+        SectionScanner.withinManhattan(s, 0, 0, 0, 64, 64, 64, v -> v == 1, (v, p) -> true, 10, out);
         assertEquals(bruteWithinManhattan(s, BlockPos.ZERO, 64, 64, 64, v -> v == 1, (v, p) -> true, 10), out);
         assertTrue(s.seeks <= 10, "seeked " + s.seeks);
         s.resetCounters();
         out.clear();
-        SectionScan.betweenClosed(s, 0, 0, 0, 63, 63, 63, v -> v == 1, (v, p) -> true, 5, out);
+        SectionScanner.betweenClosed(s, 0, 0, 0, 63, 63, 63, v -> v == 1, (v, p) -> true, 5, out);
         assertEquals(bruteBetweenClosed(s, 0, 0, 0, 63, 63, 63, v -> v == 1, (v, p) -> true, 5), out);
         assertTrue(s.seeks <= 5, "seeked " + s.seeks);
         s.resetCounters();
         out.clear();
-        SectionScan.inRange(s, 0, 0, 0, BlockRange.sphere(40), v -> v == 1, (v, p) -> true, 7, out);
+        SectionScanner.inRange(s, 0, 0, 0, BlockRange.sphere(40), v -> v == 1, (v, p) -> true, 7, out);
         assertEquals(7, out.size());
         assertTrue(s.seeks <= 7, "seeked " + s.seeks);
     }
@@ -296,12 +296,12 @@ class SectionScanTest {
         Arrays.fill(ones, 1);
         for (int sx = -1; sx <= 1; sx++) for (int sy = -1; sy <= 1; sy++) for (int sz = -1; sz <= 1; sz++) s.setDense(sx, sy, sz, ones, Set.of());
         List<BlockPos> out = new ArrayList<>();
-        SectionScan.withinManhattan(s, 8, 8, 8, 20, 20, 20, v -> v == 1, (v, p) -> true, 50, out);
+        SectionScanner.withinManhattan(s, 8, 8, 8, 20, 20, 20, v -> v == 1, (v, p) -> true, 50, out);
         assertEquals(bruteWithinManhattan(s, new BlockPos(8, 8, 8), 20, 20, 20, v -> v == 1, (v, p) -> true, 50), out);
         assertTrue(s.gets <= 833, "read " + s.gets + " cells");
         s.resetCounters();
         out.clear();
-        SectionScan.withinManhattan(s, 8, 8, 8, 20, 20, 20, v -> v == 1, (v, p) -> p.getY() == 20, 5, out);
+        SectionScanner.withinManhattan(s, 8, 8, 8, 20, 20, 20, v -> v == 1, (v, p) -> p.getY() == 20, 5, out);
         assertEquals(bruteWithinManhattan(s, new BlockPos(8, 8, 8), 20, 20, 20, v -> v == 1, (v, p) -> p.getY() == 20, 5), out);
         assertTrue(s.gets < 9 * 4096, "read " + s.gets + " cells");
     }
@@ -311,13 +311,13 @@ class SectionScanTest {
         FakeSections s = new FakeSections(-8, 8, 99, 0);
         for (int sx = -5; sx <= 5; sx++) for (int sz = -5; sz <= 5; sz++) s.setUniform(sx, 2, sz, 1);
         List<BlockPos> out = new ArrayList<>();
-        SectionScan.withinManhattan(s, 0, 0, 0, 64, 64, 64, v -> v == 1, (v, p) -> true, 10, out);
+        SectionScanner.withinManhattan(s, 0, 0, 0, 64, 64, 64, v -> v == 1, (v, p) -> true, 10, out);
         assertEquals(bruteWithinManhattan(s, BlockPos.ZERO, 64, 64, 64, v -> v == 1, (v, p) -> true, 10), out);
         long distinct = s.seeked.size();
         assertTrue(distinct < 9 * 9 * 9 / 4, "seeked " + distinct + " sections");
         s.resetCounters();
         out.clear();
-        SectionScan.withinManhattan(s, 0, 0, 0, 64, 64, 64, v -> v == 1, (v, p) -> p.getY() == 40, 3, out);
+        SectionScanner.withinManhattan(s, 0, 0, 0, 64, 64, 64, v -> v == 1, (v, p) -> p.getY() == 40, 3, out);
         assertEquals(bruteWithinManhattan(s, BlockPos.ZERO, 64, 64, 64, v -> v == 1, (v, p) -> p.getY() == 40, 3), out);
         assertTrue(s.seeked.size() < 9 * 9 * 9, "seeked " + s.seeked.size() + " sections");
     }
@@ -327,7 +327,7 @@ class SectionScanTest {
         FakeSections s = new FakeSections(-8, 8, 99, 0);
         for (int sx = 0; sx < 4; sx++) for (int sz = 0; sz < 4; sz++) s.setUniform(sx, 1, sz, 1);
         List<BlockPos> out = new ArrayList<>();
-        SectionScan.betweenClosed(s, 0, 0, 0, 63, 63, 63, v -> v == 1, (v, p) -> true, 5, out);
+        SectionScanner.betweenClosed(s, 0, 0, 0, 63, 63, 63, v -> v == 1, (v, p) -> true, 5, out);
         assertEquals(bruteBetweenClosed(s, 0, 0, 0, 63, 63, 63, v -> v == 1, (v, p) -> true, 5), out);
         assertTrue(s.seeked.stream().allMatch(k -> BlockPos.getZ(k) == 0), "seeked " + s.seeked.size());
     }
@@ -340,7 +340,7 @@ class SectionScanTest {
         s.setDense(1, 1, 1, d, Set.of());
         int[] calls = { 0 };
         List<BlockPos> out = new ArrayList<>();
-        SectionScan.withinManhattan(s, 8, 8, 8, 30, 30, 30, v -> v == 1, (v, p) -> {
+        SectionScanner.withinManhattan(s, 8, 8, 8, 30, 30, 30, v -> v == 1, (v, p) -> {
             calls[0]++;
             return true;
         }, 3, out);
@@ -348,7 +348,7 @@ class SectionScanTest {
         assertEquals(1, calls[0]);
         calls[0] = 0;
         out.clear();
-        SectionScan.betweenClosed(s, 0, 0, 0, 40, 40, 40, v -> v == 1, (v, p) -> {
+        SectionScanner.betweenClosed(s, 0, 0, 0, 40, 40, 40, v -> v == 1, (v, p) -> {
             calls[0]++;
             return true;
         }, 2, out);
@@ -360,15 +360,15 @@ class SectionScanTest {
     void emptyInputsCollectNothing() {
         FakeSections s = new FakeSections(-8, 8, 99, 1);
         List<BlockPos> out = new ArrayList<>(List.of(BlockPos.ZERO));
-        assertEquals(0, SectionScan.betweenClosed(s, 0, 0, 0, 5, 5, 5, v -> true, (v, p) -> true, 0, out));
-        assertEquals(0, SectionScan.betweenClosed(s, 0, 0, 0, 5, 5, 5, v -> true, (v, p) -> true, -3, out));
-        assertEquals(0, SectionScan.betweenClosed(s, 6, 0, 0, 5, 5, 5, v -> true, (v, p) -> true, 10, out));
-        assertEquals(0, SectionScan.betweenClosed(s, 0, 6, 0, 5, 5, 5, v -> true, (v, p) -> true, 10, out));
-        assertEquals(0, SectionScan.betweenClosed(s, 0, 0, 6, 5, 5, 5, v -> true, (v, p) -> true, 10, out));
-        assertEquals(0, SectionScan.withinManhattan(s, 0, 0, 0, 3, 3, 3, v -> true, (v, p) -> true, 0, out));
-        assertEquals(0, SectionScan.withinManhattan(s, 0, 0, 0, -1, 3, 3, v -> true, (v, p) -> true, 10, out));
-        assertEquals(0, SectionScan.withinManhattan(s, 0, 0, 0, 3, -1, 3, v -> true, (v, p) -> true, 10, out));
-        assertEquals(0, SectionScan.withinManhattan(s, 0, 0, 0, 3, 3, -1, v -> true, (v, p) -> true, 10, out));
+        assertEquals(0, SectionScanner.betweenClosed(s, 0, 0, 0, 5, 5, 5, v -> true, (v, p) -> true, 0, out));
+        assertEquals(0, SectionScanner.betweenClosed(s, 0, 0, 0, 5, 5, 5, v -> true, (v, p) -> true, -3, out));
+        assertEquals(0, SectionScanner.betweenClosed(s, 6, 0, 0, 5, 5, 5, v -> true, (v, p) -> true, 10, out));
+        assertEquals(0, SectionScanner.betweenClosed(s, 0, 6, 0, 5, 5, 5, v -> true, (v, p) -> true, 10, out));
+        assertEquals(0, SectionScanner.betweenClosed(s, 0, 0, 6, 5, 5, 5, v -> true, (v, p) -> true, 10, out));
+        assertEquals(0, SectionScanner.withinManhattan(s, 0, 0, 0, 3, 3, 3, v -> true, (v, p) -> true, 0, out));
+        assertEquals(0, SectionScanner.withinManhattan(s, 0, 0, 0, -1, 3, 3, v -> true, (v, p) -> true, 10, out));
+        assertEquals(0, SectionScanner.withinManhattan(s, 0, 0, 0, 3, -1, 3, v -> true, (v, p) -> true, 10, out));
+        assertEquals(0, SectionScanner.withinManhattan(s, 0, 0, 0, 3, 3, -1, v -> true, (v, p) -> true, 10, out));
         assertEquals(List.of(BlockPos.ZERO), out);
         assertEquals(0, s.seeks);
         assertEquals(List.of(new BlockPos(2, 3, 4)), collect(s, 2, 3, 4, 0, 0, 0));
@@ -376,7 +376,7 @@ class SectionScanTest {
 
     private static List<BlockPos> collect(FakeSections s, int x, int y, int z, int rx, int ry, int rz) {
         List<BlockPos> out = new ArrayList<>();
-        SectionScan.withinManhattan(s, x, y, z, rx, ry, rz, v -> v == 1, (v, p) -> true, Integer.MAX_VALUE, out);
+        SectionScanner.withinManhattan(s, x, y, z, rx, ry, rz, v -> v == 1, (v, p) -> true, Integer.MAX_VALUE, out);
         return out;
     }
 
@@ -385,7 +385,7 @@ class SectionScanTest {
         FakeSections s = new FakeSections(-8, 8, 99, 1);
         BlockPos marker = new BlockPos(1000, 1000, 1000);
         List<BlockPos> out = new ArrayList<>(List.of(marker));
-        int n = SectionScan.withinManhattan(s, 0, 0, 0, 1, 1, 1, v -> v == 1, (v, p) -> true, Integer.MAX_VALUE, out);
+        int n = SectionScanner.withinManhattan(s, 0, 0, 0, 1, 1, 1, v -> v == 1, (v, p) -> true, Integer.MAX_VALUE, out);
         assertEquals(27, n);
         assertEquals(28, out.size());
         assertEquals(marker, out.get(0));
@@ -397,8 +397,8 @@ class SectionScanTest {
         FakeSections s = new FakeSections(-8, 8, 99, 1);
         Set<BlockPos> cursors = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
         List<BlockPos> out = new ArrayList<>();
-        SectionScan.betweenClosed(s, -20, -20, -20, 20, 20, 20, v -> v == 1, (v, p) -> cursors.add(p) || true, Integer.MAX_VALUE, out);
-        SectionScan.withinManhattan(s, 0, 0, 0, 20, 20, 20, v -> v == 1, (v, p) -> cursors.add(p) || true, Integer.MAX_VALUE, out);
+        SectionScanner.betweenClosed(s, -20, -20, -20, 20, 20, 20, v -> v == 1, (v, p) -> cursors.add(p) || true, Integer.MAX_VALUE, out);
+        SectionScanner.withinManhattan(s, 0, 0, 0, 20, 20, 20, v -> v == 1, (v, p) -> cursors.add(p) || true, Integer.MAX_VALUE, out);
         assertEquals(2, cursors.size());
         for (BlockPos p : out) assertFalse(p instanceof BlockPos.MutableBlockPos);
         assertEquals(41 * 41 * 41 * 2, out.size());
@@ -410,19 +410,19 @@ class SectionScanTest {
         for (int round = 0; round < 120; round++) {
             FakeSections s = randomWorld(random, 6);
             Set<Integer> targets = randomTargets(random, 6);
-            SectionScan.CellTest<Integer> test = hashedTest(targets);
+            SectionScanner.CellTest<Integer> test = hashedTest(targets);
             int limit = LIMITS[random.nextInt(LIMITS.length)];
             int x0 = random.nextInt(60) - 40, y0 = random.nextInt(60) - 40, z0 = random.nextInt(60) - 40;
             int x1 = x0 + random.nextInt(30), y1 = y0 + random.nextInt(30), z1 = z0 + random.nextInt(30);
             List<BlockPos> a = new ArrayList<>(), b = new ArrayList<>();
-            SectionScan.betweenClosed(s, x0, y0, z0, x1, y1, z1, targets::contains, test, limit, a);
-            SectionScan.betweenClosedBrute(s, x0, y0, z0, x1, y1, z1, targets::contains, test, limit, b);
+            SectionScanner.betweenClosed(s, x0, y0, z0, x1, y1, z1, targets::contains, test, limit, a);
+            SectionScanner.betweenClosedBrute(s, x0, y0, z0, x1, y1, z1, targets::contains, test, limit, b);
             assertEquals(a, b);
             a.clear();
             b.clear();
             int rx = random.nextInt(15), ry = random.nextInt(15), rz = random.nextInt(15);
-            SectionScan.withinManhattan(s, x0, y0, z0, rx, ry, rz, targets::contains, test, limit, a);
-            SectionScan.withinManhattanBrute(s, x0, y0, z0, rx, ry, rz, targets::contains, test, limit, b);
+            SectionScanner.withinManhattan(s, x0, y0, z0, rx, ry, rz, targets::contains, test, limit, a);
+            SectionScanner.withinManhattanBrute(s, x0, y0, z0, rx, ry, rz, targets::contains, test, limit, b);
             assertEquals(a, b);
         }
     }
@@ -443,8 +443,8 @@ class SectionScanTest {
             Set<Integer> targets = randomTargets(random, 6);
             BlockPos c = new BlockPos(random.nextInt(80) - 45, random.nextInt(90) - 45, random.nextInt(80) - 45);
             BlockRange range = randomRange(random);
-            SectionScan.CellTest<Integer> inner = hashedTest(targets);
-            SectionScan.CellTest<Integer> test = (v, p) -> {
+            SectionScanner.CellTest<Integer> inner = hashedTest(targets);
+            SectionScanner.CellTest<Integer> test = (v, p) -> {
                 assertTrue(range.contains(p.getX() - c.getX(), p.getY() - c.getY(), p.getZ() - c.getZ()), "tested a cell outside the range");
                 return inner.test(v, p);
             };
@@ -453,7 +453,7 @@ class SectionScanTest {
                     c.getX() + range.radiusX(), c.getY() + range.radiusY(), c.getZ() + range.radiusZ(), targets::contains,
                     (v, p) -> range.contains(p.getX() - c.getX(), p.getY() - c.getY(), p.getZ() - c.getZ()) && inner.test(v, p), limit);
             List<BlockPos> actual = new ArrayList<>();
-            int n = SectionScan.inRange(s, c.getX(), c.getY(), c.getZ(), range, targets::contains, test, limit, actual);
+            int n = SectionScanner.inRange(s, c.getX(), c.getY(), c.getZ(), range, targets::contains, test, limit, actual);
             assertEquals(expected, actual, "round " + round + " " + range);
             assertEquals(expected.size(), n);
         }
@@ -464,7 +464,7 @@ class SectionScanTest {
         FakeSections s = new FakeSections(-8, 8, 99, 1);
         BlockRange sphere = BlockRange.sphere(40);
         List<BlockPos> out = new ArrayList<>();
-        SectionScan.inRange(s, 8, 8, 8, sphere, v -> v == 1, (v, p) -> p.getY() == 48, Integer.MAX_VALUE, out);
+        SectionScanner.inRange(s, 8, 8, 8, sphere, v -> v == 1, (v, p) -> p.getY() == 48, Integer.MAX_VALUE, out);
         assertEquals(List.of(new BlockPos(8, 48, 8)), out);
         assertTrue(s.seeks < 6 * 6 * 6, "seeked " + s.seeks);
         for (long k : s.seeked) {
@@ -475,9 +475,9 @@ class SectionScanTest {
             assertTrue(sphere.reaches(dx, dy, dz));
         }
         out.clear();
-        assertEquals(0, SectionScan.inRange(s, 0, 0, 0, BlockRange.sphere(-1), v -> true, (v, p) -> true, 10, out));
-        assertEquals(0, SectionScan.inRange(s, 0, 0, 0, BlockRange.box(-1), v -> true, (v, p) -> true, 10, out));
-        assertEquals(0, SectionScan.inRange(s, 0, 0, 0, BlockRange.sphere(3), v -> true, (v, p) -> true, 0, out));
+        assertEquals(0, SectionScanner.inRange(s, 0, 0, 0, BlockRange.sphere(-1), v -> true, (v, p) -> true, 10, out));
+        assertEquals(0, SectionScanner.inRange(s, 0, 0, 0, BlockRange.box(-1), v -> true, (v, p) -> true, 10, out));
+        assertEquals(0, SectionScanner.inRange(s, 0, 0, 0, BlockRange.sphere(3), v -> true, (v, p) -> true, 0, out));
         assertEquals(List.of(BlockPos.ZERO), collectRange(s, BlockRange.sphere(0)));
         assertEquals(7, collectRange(s, BlockRange.sphere(1)).size());
         assertEquals(19, collectRange(s, BlockRange.sphereSq(2)).size());
@@ -485,7 +485,7 @@ class SectionScanTest {
 
     private static List<BlockPos> collectRange(FakeSections s, BlockRange range) {
         List<BlockPos> out = new ArrayList<>();
-        SectionScan.inRange(s, 0, 0, 0, range, v -> v == 1, (v, p) -> true, Integer.MAX_VALUE, out);
+        SectionScanner.inRange(s, 0, 0, 0, range, v -> v == 1, (v, p) -> true, Integer.MAX_VALUE, out);
         return out;
     }
 
@@ -495,13 +495,13 @@ class SectionScanTest {
         for (int round = 0; round < 120; round++) {
             FakeSections s = randomWorld(random, 6);
             Set<Integer> targets = randomTargets(random, 6);
-            SectionScan.CellTest<Integer> test = hashedTest(targets);
+            SectionScanner.CellTest<Integer> test = hashedTest(targets);
             BlockRange range = randomRange(random);
             int limit = LIMITS[random.nextInt(LIMITS.length)];
             int x = random.nextInt(60) - 30, y = random.nextInt(60) - 30, z = random.nextInt(60) - 30;
             List<BlockPos> a = new ArrayList<>(), b = new ArrayList<>();
-            SectionScan.inRange(s, x, y, z, range, targets::contains, test, limit, a);
-            SectionScan.inRangeBrute(s, x, y, z, range, targets::contains, test, limit, b);
+            SectionScanner.inRange(s, x, y, z, range, targets::contains, test, limit, a);
+            SectionScanner.inRangeBrute(s, x, y, z, range, targets::contains, test, limit, b);
             assertEquals(a, b);
         }
     }
@@ -513,7 +513,7 @@ class SectionScanTest {
         d[0] = 1;
         s.setDense(0, 0, 0, d, Set.of());
         List<BlockPos> out = new ArrayList<>();
-        assertEquals(1, SectionScan.withinManhattan(s, 0, 0, 0, 1 << 20, 1 << 20, 1 << 20, v -> v == 1, (v, p) -> true, 1, out));
+        assertEquals(1, SectionScanner.withinManhattan(s, 0, 0, 0, 1 << 20, 1 << 20, 1 << 20, v -> v == 1, (v, p) -> true, 1, out));
         assertEquals(List.of(BlockPos.ZERO), out);
         out.clear();
         FakeSections corner = new FakeSections(-1 << 27, 1 << 27, 99, 0);
@@ -521,7 +521,7 @@ class SectionScanTest {
         e[0] = 1;
         corner.setDense(-(1 << 26), -(1 << 26), -(1 << 26), e, Set.of());
         int lo = -(1 << 30);
-        assertEquals(1, SectionScan.betweenClosed(corner, lo, lo, lo, 1 << 30, 1 << 30, 1 << 30, v -> v == 1, (v, p) -> true, 1, out));
+        assertEquals(1, SectionScanner.betweenClosed(corner, lo, lo, lo, 1 << 30, 1 << 30, 1 << 30, v -> v == 1, (v, p) -> true, 1, out));
         assertEquals(List.of(new BlockPos(lo, lo, lo)), out);
     }
 }

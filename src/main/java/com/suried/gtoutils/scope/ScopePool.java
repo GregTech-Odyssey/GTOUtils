@@ -1,4 +1,6 @@
-package com.suried.gtoutils.schedule;
+package com.suried.gtoutils.scope;
+
+import com.suried.gtoutils.schedule.*;
 
 import org.jetbrains.annotations.Nullable;
 
@@ -17,7 +19,7 @@ import java.util.Objects;
  * <li>池作用域与资源作用域都不是 {@link OwnedScope}，{@link Pooled#scope} 拿到的一方强转后结束不了</li>
  * </ul>
  */
-public final class SharedPool<K, V> {
+public final class ScopePool<K, V> {
 
     @FunctionalInterface
     public interface Factory<K, V> {
@@ -30,7 +32,7 @@ public final class SharedPool<K, V> {
     private final Factory<K, V> factory;
     private final HashMap<K, Pooled> slots = new HashMap<>();
 
-    SharedPool(Scope root, int grace, Factory<K, V> factory) {
+    ScopePool(Scope root, int grace, Factory<K, V> factory) {
         this.root = root;
         this.grace = Math.max(0, grace);
         this.factory = Objects.requireNonNull(factory, "factory");
@@ -123,14 +125,14 @@ public final class SharedPool<K, V> {
 
     public static final class Lease<V> {
 
-        private final SharedPool<?, V> pool;
+        private final ScopePool<?, V> pool;
         private final Object key;
         private final Pooled slot;
         private final V value;
         private boolean demanding;
         private boolean released;
 
-        private Lease(SharedPool<?, V> pool, Object key, Pooled slot, V value) {
+        private Lease(ScopePool<?, V> pool, Object key, Pooled slot, V value) {
             this.pool = pool;
             this.key = key;
             this.slot = slot;
@@ -152,7 +154,7 @@ public final class SharedPool<K, V> {
             if (released) return;
             demand(false);
             released = true;
-            ((SharedPool) pool).returned(key, slot);
+            ((ScopePool) pool).returned(key, slot);
         }
     }
 }

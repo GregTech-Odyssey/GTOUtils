@@ -23,7 +23,7 @@ import java.util.function.Predicate;
  * <li>limit 小于 1、任一半径为负或最小角大于最大角时什么都不收集；范围大到排序键放不下时退回逐格遍历，结果相同</li>
  * </ul>
  */
-public final class SectionScan {
+public final class SectionScanner {
 
     public interface Sections<T> {
 
@@ -44,7 +44,7 @@ public final class SectionScan {
     private static final int HEAD_CELLS = 1024;
     private static final int FIRST_BAND = 8;
 
-    private SectionScan() {}
+    private SectionScanner() {}
 
     public static <T> int betweenClosed(Sections<T> sections, int minX, int minY, int minZ, int maxX, int maxY, int maxZ,
                                         Predicate<? super T> palette, CellTest<? super T> test, int limit, Collection<? super BlockPos> out) {
