@@ -114,7 +114,6 @@ public final class BlockIndex<T> {
 
     private List<BlockOctree<T>> regionsIn(int x, int y, int z, BlockRange range) {
         List<BlockOctree<T>> out = depth == 0 ? scratch : new ArrayList<>();
-        out.clear();
         if (range.isEmpty() || size == 0) return out;
         long minX = Math.max((long) x - range.radiusX(), MIN_XZ), maxX = Math.min((long) x + range.radiusX(), MAX_XZ);
         long minY = Math.max((long) y - range.radiusY(), MIN_Y), maxY = Math.min((long) y + range.radiusY(), MAX_Y);
@@ -151,7 +150,7 @@ public final class BlockIndex<T> {
         try {
             for (int i = 0, n = trees.size(); i < n; i++) trees.get(i).query(x, y, z, range, filter, sink);
         } finally {
-            depth--;
+            if (--depth == 0) scratch.clear();
         }
     }
 
@@ -162,7 +161,7 @@ public final class BlockIndex<T> {
         try {
             for (int i = 0, n = trees.size(); i < n; i++) trees.get(i).query(x, y, z, range, filter, out);
         } finally {
-            depth--;
+            if (--depth == 0) scratch.clear();
         }
         return out.size() - before;
     }
@@ -181,7 +180,7 @@ public final class BlockIndex<T> {
             }
             return null;
         } finally {
-            depth--;
+            if (--depth == 0) scratch.clear();
         }
     }
 
@@ -212,7 +211,7 @@ public final class BlockIndex<T> {
             }
             return best;
         } finally {
-            depth--;
+            if (--depth == 0) scratch.clear();
         }
     }
 
