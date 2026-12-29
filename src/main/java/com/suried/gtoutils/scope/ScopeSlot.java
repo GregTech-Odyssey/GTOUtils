@@ -59,12 +59,15 @@ public final class ScopeSlot {
         if (lane.foreign() || !SchedulerRuntime.sticky(lane) && !lane.isClosed()) refuse(label, lane);
         Scope.checkFrame(label);
         Scope previous = (Scope) SCOPE.get(this);
+        Scope reentered = null;
         if (previous != null) {
             SCOPE.setRelease(this, null);
             previous.end();
+            reentered = (Scope) SCOPE.get(this);
         }
         Scope opened = Scope.innerRoot(label, lane);
-        if (opened.isActive()) SCOPE.setRelease(this, opened);
+        SCOPE.setRelease(this, opened.isActive() ? opened : null);
+        if (reentered != null) reentered.end();
         return opened;
     }
 

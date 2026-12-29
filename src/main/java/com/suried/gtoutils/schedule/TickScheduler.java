@@ -226,12 +226,17 @@ public final class TickScheduler {
 
     void clear() {
         cleared = true;
-        Arrays.fill(wheelHead, null);
+        unlinkAll(wheelHead);
         Arrays.fill(wheelTail, null);
+        for (Group group : groups) unlinkAll(group.head);
         groups = new Group[0];
         groupByPeriod.clear();
         synchronized (inboxLock) {
-            inboxHead = null;
+            while (inboxHead != null) {
+                Entry e = inboxHead;
+                inboxHead = e.inboxNext;
+                e.inboxNext = null;
+            }
             inboxTail = null;
         }
         linked = 0;
@@ -243,6 +248,19 @@ public final class TickScheduler {
         for (int i = n - 1; i >= 0; i--) {
             ScopeRuntime.slot(ending[i], -1);
             ScopeRuntime.end(ending[i]);
+        }
+    }
+
+    private static void unlinkAll(Entry[] heads) {
+        for (int i = 0; i < heads.length; i++) {
+            Entry e = heads[i];
+            heads[i] = null;
+            while (e != null) {
+                Entry next = e.next;
+                e.next = null;
+                e.linked = false;
+                e = next;
+            }
         }
     }
 
@@ -322,6 +340,7 @@ public final class TickScheduler {
 
     private void pushInbox(Entry e) {
         synchronized (inboxLock) {
+            if (closed) return;
             e.inboxNext = null;
             if (inboxTail == null) inboxHead = e;
             else inboxTail.inboxNext = e;
@@ -399,7 +418,6 @@ public final class TickScheduler {
         if (e.fresh) {
             e.fresh = false;
             if (e.autoPhase && p > 1) {
-                e.group = null;
                 e.due = base;
                 wheelAppend(e);
                 return;
@@ -409,7 +427,6 @@ public final class TickScheduler {
             long phase = e.autoPhase ? Math.floorMod(largeCursor++, p) : e.phase;
             e.autoPhase = false;
             e.phase = (int) phase;
-            e.group = null;
             e.due = base + Math.floorMod(phase - base, (long) p);
             wheelAppend(e);
             return;
@@ -425,7 +442,6 @@ public final class TickScheduler {
         }
         int phase = e.autoPhase ? g.nextPhase() : e.phase;
         e.autoPhase = false;
-        e.group = g;
         g.append(e, phase);
         e.linked = true;
         linked++;
@@ -624,7 +640,6 @@ public final class TickScheduler {
             if (tail[bucket] == e) tail[bucket] = prev;
             e.next = null;
             e.linked = false;
-            e.group = null;
             return next;
         }
     }
@@ -701,8 +716,6 @@ public final class TickScheduler {
         boolean autoPhase;
         boolean fresh = true;
         long notBefore;
-        @Nullable
-        Group group;
 
         RepeatEntry(TickScheduler scheduler, @Nullable Object owner, @Nullable Runnable action, @Nullable Consumer<Object> consumer,
                     @Nullable Predicate<Object> until, Cadence cadence) {
