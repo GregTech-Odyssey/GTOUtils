@@ -58,7 +58,10 @@ public final class CoalescedTask {
             TickScheduler current = queuedIn();
             if (current != null && !current.isClosed()) return;
             if (scheduler.isClosed()) return;
-            if (QUEUED.compareAndSet(this, current, scheduler)) break;
+            if (QUEUED.compareAndSet(this, current, scheduler)) {
+                if (current != null) entry = TickScheduler.coalescedEntry(this, owner, action);
+                break;
+            }
         }
         scheduler.enqueueCoalesced(this, delay);
     }

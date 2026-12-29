@@ -1,6 +1,7 @@
 package com.suried.gtoutils.spatial;
 
 import java.util.Arrays;
+import java.util.BitSet;
 import java.util.Collection;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -43,9 +44,8 @@ public final class BlockOctree<T> {
     private Object[] values;
     private int poolTop;
 
-    private int[] freeStart;
-    private int[] freeCap;
-    private int freeTop;
+    private final BitSet freeSizes = new BitSet();
+    private int[] freeHeads;
 
     private int[] scratchCoords;
     private Object[] scratchValues;
@@ -101,8 +101,6 @@ public final class BlockOctree<T> {
         this.nodes = new int[NODE_INTS << 1];
         this.coords = new int[3 * initialCapacity];
         this.values = new Object[initialCapacity];
-        this.freeStart = new int[2];
-        this.freeCap = new int[2];
 
         nodeTop = 1;
         initLeaf(ROOT, initialCapacity);
@@ -205,7 +203,8 @@ public final class BlockOctree<T> {
         nodeTop = 1;
         freeNode = 0;
         poolTop = 0;
-        freeTop = 0;
+        freeSizes.clear();
+        freeHeads = null;
         size = 0;
         initLeaf(ROOT, initialCapacity);
     }
@@ -223,7 +222,8 @@ public final class BlockOctree<T> {
         this.coords = newCoords;
         this.values = newValues;
         this.poolTop = written;
-        this.freeTop = 0;
+        freeSizes.clear();
+        freeHeads = null;
         return written;
     }
 
@@ -270,18 +270,26 @@ public final class BlockOctree<T> {
 
     public T findNearest(int cx, int cy, int cz, BlockRange range, Predicate<? super T> filter) {
         if (range.isEmpty() || size == 0) return null;
+        Object previous = nearestValue;
+        long previousD2 = nearestD2;
+        int previousX = nearestX, previousY = nearestY, previousZ = nearestZ;
         nearestD2 = Long.MAX_VALUE;
         nearestValue = null;
-        findNearest(ROOT, 0, 0, 0, rootSize, (long) cx - originX, (long) cy - originY, (long) cz - originZ, range, filter);
-        T result = (T) nearestValue;
-        nearestValue = null;
-        if (result != null) {
+        try {
+            findNearest(ROOT, 0, 0, 0, rootSize, (long) cx - originX, (long) cy - originY, (long) cz - originZ, range, filter);
+            if (nearestValue == null) return null;
             lastNearestD2 = nearestD2;
             lastNearestX = nearestX + originX;
             lastNearestY = nearestY + originY;
             lastNearestZ = nearestZ + originZ;
+            return (T) nearestValue;
+        } finally {
+            nearestValue = previous;
+            nearestD2 = previousD2;
+            nearestX = previousX;
+            nearestY = previousY;
+            nearestZ = previousZ;
         }
-        return result;
     }
 
     long lastNearestD2() {
@@ -338,14 +346,14 @@ public final class BlockOctree<T> {
     }
 
     private int allocBlock(int capacity) {
-        if (freeTop > 0) {
-            int top = freeTop - 1;
-            int available = freeCap[top];
-            if (available >= capacity) {
-                freeTop = top;
-                allocatedCapacity = available;
-                return freeStart[top];
-            }
+        int available = freeSizes.nextSetBit(capacity);
+        if (available >= 0) {
+            int start = freeHeads[available] - 1;
+            int next = coords[start * 3];
+            freeHeads[available] = next;
+            if (next == 0) freeSizes.clear(available);
+            allocatedCapacity = available;
+            return start;
         }
         int slots = coords.length / 3;
         if (poolTop + capacity > slots) {
@@ -361,13 +369,14 @@ public final class BlockOctree<T> {
     }
 
     private void releaseBlock(int start, int capacity) {
-        if (freeTop == freeStart.length) {
-            freeStart = Arrays.copyOf(freeStart, freeTop << 1);
-            freeCap = Arrays.copyOf(freeCap, freeTop << 1);
+        if (freeHeads == null) {
+            freeHeads = new int[Math.max(initialCapacity, capacity) + 1];
+        } else if (capacity >= freeHeads.length) {
+            freeHeads = Arrays.copyOf(freeHeads, Math.max(capacity + 1, freeHeads.length << 1));
         }
-        freeStart[freeTop] = start;
-        freeCap[freeTop] = capacity;
-        freeTop++;
+        coords[start * 3] = freeHeads[capacity];
+        freeHeads[capacity] = start + 1;
+        freeSizes.set(capacity);
     }
 
     private void initLeaf(int node, int capacity) {
@@ -388,6 +397,7 @@ public final class BlockOctree<T> {
         int capacity = allocatedCapacity;
         System.arraycopy(coords, oldStart * 3, coords, start * 3, count * 3);
         System.arraycopy(values, oldStart, values, start, count);
+        Arrays.fill(values, oldStart, oldStart + count, null);
         releaseBlock(oldStart, oldCapacity);
         nodes[base + 1] = start;
         nodes[base + 3] = capacity;

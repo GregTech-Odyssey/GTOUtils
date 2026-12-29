@@ -23,7 +23,7 @@ import java.util.function.BiConsumer;
  * <li>{@link Control#open}：为拥有者建一个根实例，按登记顺序挂上全部模块；车道已关闭时得到的是已结束的实例，不留下任何登记</li>
  * <li>{@link Control#bind}：把一个已有的作用域认作拥有者的实例（例如派生里建的子作用域），它结束时自动除名；同一个作用域重复认领什么也不做</li>
  * <li>一个拥有者同一时刻只有一个实例：open 与 bind 都会先结束该拥有者此前的实例，不论它是 open 建的还是 bind 认的</li>
- * <li>{@link Control#close}/{@link Control#closeAll}：结束 open 建立的实例；closeAll 期间又被 open 出来的实例也一并结束</li>
+ * <li>{@link Control#close}/{@link Control#closeAll}：结束 open 建立的实例；closeAll 期间重入 open 直接返回已结束的实例，不挂载模块</li>
  * <li>同一种作用域的实例只能在同一个线程上建立，另一个线程来建立直接报错；在派生函数里建立实例记一次误用</li>
  * </ul>
  */
@@ -157,6 +157,7 @@ public final class ScopeKind<T> {
     public static final class Control<T> {
 
         private final ScopeKind<T> kind;
+        private boolean closing;
 
         private Control(ScopeKind<T> kind) {
             this.kind = kind;
@@ -168,11 +169,14 @@ public final class ScopeKind<T> {
 
         public Scope open(T owner, TickScheduler lane) {
             kind.enter();
-        SchedulerRuntime.claim(lane);
-            close(owner);
+            SchedulerRuntime.claim(lane);
+            if (!closing) close(owner);
             var root = Scope.innerRoot(new Label(kind.name, owner), lane);
-            Scope reentered = kind.roots.put(owner, root);
-            if (reentered != null) reentered.end();
+            if (closing) {
+                root.end();
+                return root;
+            }
+            kind.roots.put(owner, root);
             kind.attach(owner, root);
             return root;
         }
@@ -191,11 +195,17 @@ public final class ScopeKind<T> {
         }
 
         public void closeAll() {
-            for (int budget = kind.roots.size() + 16; budget > 0 && !kind.roots.isEmpty(); budget--) {
-                var first = kind.roots.values().iterator();
-                Scope root = first.next();
-                first.remove();
-                root.end();
+            if (closing) return;
+            closing = true;
+            try {
+                while (!kind.roots.isEmpty()) {
+                    var first = kind.roots.values().iterator();
+                    Scope root = first.next();
+                    first.remove();
+                    root.end();
+                }
+            } finally {
+                closing = false;
             }
         }
     }
